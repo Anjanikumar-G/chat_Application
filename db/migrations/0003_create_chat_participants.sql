@@ -1,19 +1,19 @@
 -- 0003_create_chat_participants
--- Creates the chat_participants join table (who is in which chat, their
--- role, and their per-chat read cursor).
+-- MySQL: chat_participants join table (membership, role, per-chat read cursor).
 
 -- up
 CREATE TABLE chat_participants (
-    chat_id      UUID        NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
-    user_id      UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    role         VARCHAR(16) NOT NULL DEFAULT 'member',
-    last_read_at TIMESTAMPTZ,
-    joined_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (chat_id, user_id),
-    CONSTRAINT chat_participants_role_check CHECK (role IN ('owner', 'admin', 'member'))
-);
-
-CREATE INDEX chat_participants_user_id_idx ON chat_participants(user_id);
+  chat_id      BIGINT UNSIGNED NOT NULL,
+  user_id      BIGINT UNSIGNED NOT NULL,
+  role         VARCHAR(16) NOT NULL DEFAULT 'member',
+  last_read_at DATETIME    NULL,
+  joined_at    TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (chat_id, user_id),
+  KEY idx_cp_user_id (user_id),
+  CONSTRAINT chk_cp_role CHECK (role IN ('owner', 'admin', 'member')),
+  CONSTRAINT fk_cp_chat FOREIGN KEY (chat_id) REFERENCES chats (id) ON DELETE CASCADE,
+  CONSTRAINT fk_cp_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
 -- down
 DROP TABLE IF EXISTS chat_participants;

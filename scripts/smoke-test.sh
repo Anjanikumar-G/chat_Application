@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs the schema integrity smoke test (a single transaction that is rolled
-# back, so no data is left behind).
+# Runs the MySQL schema integrity smoke test. Positive checks run inside a
+# transaction that is rolled back (no data left behind); the negative CHECK
+# test is expected to fail and is asserted.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,20 +12,31 @@ set -a
 . "${ROOT}/.env"
 set +a
 
-if [[ -z "${DATABASE_URL:-}" ]]; then
-  echo "FATAL: DATABASE_URL not set (copy .env.example to .env)" >&2
-  exit 1
-fi
+: "${DB_HOST:?DB_HOST not set}"
+: "${DB_PORT:?DB_PORT not set}"
+: "${DB_USER:?DB_USER not set}"
+: "${DB_NAME:?DB_NAME not set}"
+export MYSQL_PWD="${DB_PASSWORD:-}"
 
-PSQL="$(command -v psql 2>/dev/null || true)"
-if [[ -z "$PSQL" && -x "/opt/homebrew/opt/postgresql@16/bin/psql" ]]; then
-  PSQL="/opt/homebrew/opt/postgresql@16/bin/psql"
-fi
-if [[ -z "$PSQL" ]]; then
-  echo "FATAL: psql not found on PATH" >&2
-  exit 1
-fi
+MYSQL="$(command -v mysql 2>/dev/null || echo /opt/homebrew/opt/mysql/bin/mysql)"
 
-"$PSQL" "$DATABASE_URL" -P pager=off -v ON_ERROR_STOP=1 -f "${ROOT}/scripts/smoke-test.sql"
+echo "==> Positive integrity checks (inside a rolled-back transaction):"
+"$MYSQL" -h"$DB_HOST" -P"$DB_PORT" -u"$DB_USER" "$DB_NAME" < "${ROOT}/scripts/smoke-test.sql"
+echo "positive checks passed."
+
 echo ""
-echo "Smoke test passed (transaction rolled back; database untouched)."
+echo "==> Negative CHECK test (expects failure):"
+set +e
+OUT="$("$MYSQL" -h"$DB_HOST" -P"$DB_PORT" -u"$DB_USER" "$DB_NAME" -e \
+  "INSERT INTO chats (type) VALUES ('garbage');" 2>&1)"
+RC=$?
+set -e
+echo "$OUT"
+if [ "$RC" -eq 0 ]; then
+  echo "FATAL: CHECK constraint did NOT reject invalid value." >&2
+  exit 1
+fi
+echo "CHECK constraint correctly rejected invalid chat type."
+
+echo ""
+echo "All smoke tests passed (transaction rolled back; database untouched)."

@@ -2,7 +2,7 @@
   "name": "chat-db",
   "version": "1.0.0",
   "private": true,
-  "description": "PostgreSQL schema and migrations for a chat application (users, chats, chat_participants, messages)",
+  "description": "MySQL schema and migrations for a chat application (users, chats, chat_participants, messages)",
   "license": "UNLICENSED",
   "engines": {
     "node": ">=18"
@@ -17,6 +17,6 @@
   },
   "dependencies": {
     "dotenv": "^16.4.5",
-    "pg": "^8.12.0"
+    "mysql2": "^3.11.0"
   }
 }

@@ -1,20 +1,21 @@
 -- 0002_create_chats
--- Creates the chats table (direct and group conversations).
+-- MySQL: chats table (direct and group conversations).
 
 -- up
 CREATE TABLE chats (
-    id          UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
-    type        VARCHAR(16)  NOT NULL DEFAULT 'direct',
-    name        VARCHAR(120),
-    avatar_url  TEXT,
-    created_by  UUID         REFERENCES users(id) ON DELETE SET NULL,
-    created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    updated_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    CONSTRAINT chats_type_check CHECK (type IN ('direct', 'group'))
-);
-
-CREATE INDEX chats_created_by_idx ON chats(created_by);
-CREATE INDEX chats_type_idx       ON chats(type);
+  id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  type       VARCHAR(16) NOT NULL DEFAULT 'direct',
+  name       VARCHAR(120) NULL,
+  avatar_url TEXT        NULL,
+  created_by BIGINT UNSIGNED NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_chats_created_by (created_by),
+  KEY idx_chats_type (type),
+  CONSTRAINT chk_chats_type CHECK (type IN ('direct', 'group')),
+  CONSTRAINT fk_chats_created_by FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
 -- down
 DROP TABLE IF EXISTS chats;
