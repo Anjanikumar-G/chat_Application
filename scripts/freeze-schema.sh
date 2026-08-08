@@ -51,7 +51,7 @@ echo "==> Writing frozen schema snapshot to db/schema.sql"
   # counters reflect insert history; strip both so the frozen snapshot is
   # byte-for-byte deterministic across runs.
   "$MYSQLDUMP" -h"$DB_HOST" -P"$DB_PORT" -u"$DB_USER" \
-    --no-data --skip-comments --routines=false --triggers=false \
+    --no-data --skip-comments --routines=false --triggers \
     --set-gtid-purged=OFF \
     --add-drop-table "$DB_NAME" 2>/dev/null \
     | grep -v '^-- Dump completed' \

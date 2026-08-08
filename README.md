@@ -29,15 +29,30 @@ package.json               npm scripts: db:up, db:down, db:status, db:fresh, db:
 
 ## Schema
 
-Primary keys are `BIGINT UNSIGNED AUTO_INCREMENT`; timestamps are `TIMESTAMP`/`DATETIME`;
-tables are InnoDB with `CHECK` constraints enforced (MySQL 8+).
+Primary keys are UUIDs stored as `CHAR(36)`; every table has a `BEFORE INSERT`
+trigger that auto-generates the id (`UUID()`) when none is supplied, so inserts
+(including in MySQL Workbench) work without manually providing an id. Timestamps
+are `TIMESTAMP`; tables are InnoDB.
 
-| Table | Purpose | Key columns & constraints |
+| Table | Purpose | Columns & constraints |
 | --- | --- | --- |
-| `users` | Auth + profile + presence | `username`/`email` UNIQUE · `password_hash` · `status` CHECK(online,away,busy,offline) · `last_seen_at` · `created_at`/`updated_at` |
-| `chats` | Conversations | `type` CHECK(direct,group) · `name` (group) · `avatar_url` · `created_by` FK→users ON DELETE **SET NULL** · timestamps |
-| `chat_participants` | Chat membership (join) | PK `(chat_id, user_id)` · both FKs ON DELETE **CASCADE** · `role` CHECK(owner,admin,member) · `last_read_at` cursor · `joined_at` |
-| `messages` | Message content + threads | `chat_id` FK→chats **CASCADE** · `sender_id` FK→users **CASCADE** · `body` · `message_type` CHECK(text,image,file,system) · `replied_to_id` self-FK **SET NULL** · `edited_at` · `deleted_at` (soft delete) · `created_at` |
+| `users` | App users | PK `id`, `name`, `email` UNIQUE, `password`, `role` (default `member`), `created_at`, `updated_at` |
+| `chats` | Conversations | PK `id`, `type` CHECK(direct,group), `name`, `created_at`, `updated_at` |
+| `chat_participants` | Membership (who is in a chat) | PK `id`, FK `chat_id`→chats **CASCADE**, FK `user_id`→users **CASCADE**, `joined_at`, FK `last_read_message_id`→messages **SET NULL**, unique (chat_id, user_id) |
+| `messages` | Message content | PK `id`, FK `chat_id`→chats **CASCADE**, FK `sender_id`→users **CASCADE**, `content`, `sent_at` |
+
+Relationship diagram (matches the team's design):
+
+```
+users ──< chat_participants >── chats
+         │       └──(last_read_message_id)
+         │             │
+         └──< messages (sender_id) ──> chats (chat_id)
+```
+
+Foreign keys: `messages.chat_id`→`chats.id`, `messages.sender_id`→`users.id`,
+`chat_participants.chat_id`→`chats.id`, `chat_participants.user_id`→`users.id`,
+`chat_participants.last_read_message_id`→`messages.id`.
 
 ## Setup & Run
 
@@ -87,5 +102,4 @@ Evolving the schema means adding a new sequential migration (`0005_*.sql`) and r
 - `schema_migrations` table tracks applied migrations (managed by the runner).
 - MySQL DDL (`CREATE/ALTER/DROP TABLE`) auto-commits and cannot be rolled back, so the
   runner runs each migration's statements and only records it after full success.
-- `last_seen_at`, `edited_at`, `deleted_at`, `replied_to_id`, `name`, `avatar_url`,
-  `last_read_at` are NULLable; every other column is NOT NULL.
+- `chats.name` and `chat_participants.last_read_message_id` are NULLable; every other column is NOT NULL.
